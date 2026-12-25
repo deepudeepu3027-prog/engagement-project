@@ -20,7 +20,7 @@ FEATURES = ["study_hours_weekly", "login_frequency_weekly", "avg_session_duratio
 
 @st.cache_data
 def load_data():
-    df = pd.read_csv("Datasets/online_learning_engagement_dataset.csv")
+    df = pd.read_csv(next(__import__("pathlib").Path(".").rglob("cleaned_student_engagement.csv")))
     df[FEATURES] = df[FEATURES].clip(lower=0)
     df["avg_quiz_score"] = df["avg_quiz_score"].clip(upper=100)
     df["level"] = pd.qcut(df["engagement_score"], 3, labels=["Low", "Medium", "High"]).astype(str)
