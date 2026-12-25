@@ -27,7 +27,7 @@ def load_data():
     return df
 
 df = load_data()
-model = joblib.load("models/model.joblib")
+model = joblib.load(next(__import__("pathlib").Path(".").rglob("model.joblib")))
 
 st.sidebar.title("🎓 Online Learning Engagement Prediction System")
 page = st.sidebar.radio("Menu", ["Dashboard", "Predict Engagement", "Student Records",
