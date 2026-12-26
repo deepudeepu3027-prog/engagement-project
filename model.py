@@ -1,31 +1,27 @@
+import os
 import joblib
 import pandas as pd
-import streamlit as st
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
-st.title("Online Learning Engagement Prediction System")
-st.write("Welcome to my BCA Final Year Project!")
-model = joblib.load("models/model.joblib")
+df = pd.read_csv("Datasets/cleaned_student_engagement.csv")
+features = ["study_hours_weekly", "login_frequency_weekly", "avg_session_duration_min",
+            "video_watch_time_min", "assignments_submitted", "forum_posts",
+            "quiz_attempts", "avg_quiz_score", "attendance_rate"]
 
-st.header("Student Details")
-name = st.text_input("Enter Student Name")
-values = {
-    "study_hours_weekly": st.number_input("Study hours per week", 0.0, 100.0, 10.0),
-    "login_frequency_weekly": st.number_input("Logins per week", 0, 14, 7),
-    "avg_session_duration_min": st.number_input("Average session (minutes)", 0.0, 120.0, 35.0),
-    "video_watch_time_min": st.number_input("Video watch time (minutes)", 0.0, 800.0, 250.0),
-    "assignments_submitted": st.number_input("Assignments submitted", 0, 9, 4),
-    "forum_posts": st.number_input("Forum posts", 0, 14, 3),
-    "quiz_attempts": st.number_input("Quiz attempts", 1, 7, 4),
-    "avg_quiz_score": st.number_input("Average quiz score", 0.0, 100.0, 60.0),
-    "attendance_rate": st.number_input("Attendance (%)", 0, 100, 70) / 100,
-}
+X = df[features].clip(lower=0)
+X["avg_quiz_score"] = X["avg_quiz_score"].clip(upper=100)
+y = pd.qcut(df["engagement_score"], 3, labels=["Low", "Medium", "High"]).astype(str)
 
-if st.button("Predict"):
-    result = model.predict(pd.DataFrame([values]))[0]
-    message = f"{name or 'This student'}: {result} engagement"
-    if result == "Low":
-        st.error(message)
-    elif result == "Medium":
-        st.warning(message)
-    else:
-        st.success(message)
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, stratify=y, random_state=42)
+model = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000))
+model.fit(X_train, y_train)
+print("Accuracy:", accuracy_score(y_test, model.predict(X_test)))
+
+os.makedirs("models", exist_ok=True)
+joblib.dump(model, "models/model.joblib")
+print("Model saved!")
