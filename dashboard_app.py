@@ -1,9 +1,12 @@
 import altair as alt
-import joblib
 import pandas as pd
 import streamlit as st
+from pathlib import Path
+from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, precision_recall_fscore_support
 from sklearn.model_selection import train_test_split
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 
 st.set_page_config(page_title="Online Learning Engagement", page_icon="🎓", layout="wide")
 st.markdown("""<style>
@@ -20,14 +23,21 @@ FEATURES = ["study_hours_weekly", "login_frequency_weekly", "avg_session_duratio
 
 @st.cache_data
 def load_data():
-    df = pd.read_csv(next(__import__("pathlib").Path(".").rglob("cleaned_student_engagement.csv")))
+    df = pd.read_csv(next(Path(".").rglob("cleaned_student_engagement.csv")))
     df[FEATURES] = df[FEATURES].clip(lower=0)
     df["avg_quiz_score"] = df["avg_quiz_score"].clip(upper=100)
     df["level"] = pd.qcut(df["engagement_score"], 3, labels=["Low", "Medium", "High"]).astype(str)
     return df
 
 df = load_data()
-model = joblib.load(next(__import__("pathlib").Path(".").rglob("model.joblib")))
+X_train, X_test, y_train, y_test = train_test_split(
+    df[FEATURES], df["level"], test_size=0.2, stratify=df["level"], random_state=42)
+
+@st.cache_resource
+def train_model():
+    return make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000)).fit(X_train, y_train)
+
+model = train_model()
 
 st.sidebar.title("🎓 Online Learning Engagement Prediction System")
 page = st.sidebar.radio("Menu", ["Dashboard", "Predict Engagement", "Student Records",
@@ -53,8 +63,6 @@ def predict_form():
         show(f"{result} Engagement")
 
 def scores():
-    _, X_test, _, y_test = train_test_split(
-        df[FEATURES], df["level"], test_size=0.2, stratify=df["level"], random_state=42)
     predicted = model.predict(X_test)
     p, r, f, _ = precision_recall_fscore_support(y_test, predicted, average="macro")
     cols = st.columns(4)
@@ -67,7 +75,7 @@ def bar(data, x, y):
         x=alt.X(x, sort=LEVELS), y=y,
         color=alt.Color(x, legend=None, scale=alt.Scale(
             domain=LEVELS, range=["#16a34a", "#f59e0b", "#ef4444"])))
-    st.altair_chart(chart, use_container_width=True)
+    st.altair_chart(chart, width="stretch")
 
 if page == "Dashboard":
     st.title("📈 Student Engagement Dashboard")
